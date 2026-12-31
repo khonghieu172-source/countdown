@@ -213,7 +213,7 @@
     <!-- Chân trang bản quyền -->
     <footer class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 text-center pointer-events-none px-4 w-full">
         <p class="text-xs sm:text-sm text-rose-100/70 tracking-wider font-light">
-            &copy; 2026. Bản quyền thuộc <span class="font-semibold text-amber-200/90">HIEUGROUP</span>
+            &copy;2026. Bản quyền thuộc <span class="font-semibold text-amber-200/90">HIEUGROUP</span>
         </p>
     </footer>
 
@@ -270,8 +270,8 @@
         const clockWrapperEl = document.getElementById('clock-wrapper');
         const newYearOverlayEl = document.getElementById('new-year-overlay');
 
-        // Mốc giao thừa thực tế: 00:00:00 ngày 01/01/2027
-        const REAL_TARGET_MS = new Date('2026-12-31T16:25:00').getTime();
+        // Mốc giao thừa thực tế: 00:00:00 ngày 01/01/2027 (Tạm đặt 16:30 hôm nay để test)
+        const REAL_TARGET_MS = new Date('2027-01-01T00:00:00').getTime();
         const CELEBRATION_DURATION_MS = 5 * 60 * 1000; // 5 phút kể từ sau 00:00:00
         let targetTimeMs = REAL_TARGET_MS;
         let isCelebrated = false;
@@ -564,6 +564,49 @@
                 lowpass.connect(gain);
                 gain.connect(audioCtx.destination);
 
+                noise.start(now);
+            } catch (e) {
+                // Bỏ qua nếu gặp lỗi âm thanh
+            }
+        }
+
+        function playFireworkSound() {
+            if (!isSoundEnabled || !audioCtx || audioCtx.state !== 'running') return;
+            try {
+                const now = audioCtx.currentTime;
+                // Tiếng nổ trầm (boom)
+                const osc = audioCtx.createOscillator();
+                const oscGain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(120 + Math.random() * 40, now);
+                osc.frequency.exponentialRampToValueAtTime(30, now + 0.35);
+                oscGain.gain.setValueAtTime(0.28, now);
+                oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+                osc.connect(oscGain);
+                oscGain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.42);
+
+                // Tiếng lách tách bung tia (crackle)
+                const duration = 0.28;
+                const bufferSize = Math.floor(audioCtx.sampleRate * duration);
+                const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufferSize, 2.2);
+                }
+                const noise = audioCtx.createBufferSource();
+                noise.buffer = buffer;
+                const filter = audioCtx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.setValueAtTime(1800, now);
+                filter.Q.setValueAtTime(1.2, now);
+                const noiseGain = audioCtx.createGain();
+                noiseGain.gain.setValueAtTime(0.22, now);
+                noiseGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+                noise.connect(filter);
+                filter.connect(noiseGain);
+                noiseGain.connect(audioCtx.destination);
                 noise.start(now);
             } catch (e) {
                 // Bỏ qua nếu gặp lỗi âm thanh
